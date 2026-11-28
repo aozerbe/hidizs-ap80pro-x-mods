@@ -1,0 +1,39 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install libusb
+        run: sudo apt-get update && sudo apt-get install -y libusb-1.0-0-dev pkg-config
+
+      - name: Build legacy-adb tools
+        run: make -C tools/legacy-adb
+
+      - name: Smoke-test binaries
+        run: |
+          output=$(./tools/legacy-adb/legacy_adb 2>&1 || true)
+          echo "$output"
+          echo "$output" | grep -q '^usage:'
+          ldd tools/legacy-adb/legacy_adb | grep -q libusb
+
+      - name: Python syntax check
+        run: |
+          python3 -m py_compile tools/firmware/extract_ubifs_file.py tools/firmware/disassemble_stock.py
+          python3 -m py_compile patches/patch_hiby_player_sql.py patches/patch_resources.py
+
+      - name: Upload tool binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacy-adb-linux-x86_64
+          path: |
+            tools/legacy-adb/legacy_adb
+            tools/legacy-adb/adb_probe
+          retention-days: 30
