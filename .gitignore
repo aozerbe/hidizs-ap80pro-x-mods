@@ -1,0 +1,15 @@
+# --- never publish: proprietary firmware & personal artifacts ---
+/update.upt
+*.upt
+/work/
+# proprietary binary names, anywhere
+stock-hiby_player
+stock-adbd
+hiby_player.stock
+*.db
+*.ubi
+# --- build artifacts ---
+tools/legacy-adb/legacy_adb
+tools/legacy-adb/adb_probe
+__pycache__/
+*.pyc
