@@ -25,26 +25,27 @@ only bytes inside two SQL string literals are rewritten.
 
 ```sh
 python3 patch_hiby_player_sql.py hiby_player.stock hiby_player.patched
-python3 patch_hiby_player_sql.py --cap50 hiby_player.stock hiby_player.cap50   # EXPERIMENTAL
+python3 patch_hiby_player_sql.py --cap50 hiby_player.stock hiby_player.cap50   # verified on device
 ```
 
 | variant | output SHA256 (first 16) | status |
 |---|---|---|
 | base | `2d715019ae29dce0…` | proven on device |
-| `--cap50` | `d7214a12ba18e01e…` | experimental — boots, display-cap behaviour unverified |
+| `--cap50` | `d7214a12ba18e01e…` | verified on device — Latest added ends at about 50 entries |
 
 ## patch_resources.py
 
 UI resource patch: exposes the hidden fourth songlist entry (icon + label),
-creates the `recent_add` list row layout, and adds the `Latest added` /
+creates the `recent_add` list row layout, adds the missing fourth top-strip
+clock icon binding in both module-label layouts, and adds the `Latest added` /
 `Latest played` strings in 12 languages (UTF-16LE/CRLF preserved).
 
 ```sh
 python3 patch_resources.py STOCK_DIR OUT_DIR
 ```
 
-`STOCK_DIR` must contain `hiby_main_songlist.view` and
-`vg_listview_history.listview` plus any subset of the twelve
+`STOCK_DIR` must contain `hiby_main_songlist.view`,
+`hiby_module_label.view`, and `vg_listview_history.listview` plus any subset of the twelve
 `<lang>__songlist.ini` files — see the script docstring for exact filenames.
 Every output is verified against the on-device proven hashes before being
 written.
@@ -56,6 +57,7 @@ Either pull them live from the device with
 
 ```text
 pull	hiby_main_songlist.view	/usr/resource/layout/theme1/hiby_main_songlist.view
+pull	hiby_module_label.view	/usr/resource/layout/theme1/hiby_module_label.view
 pull	vg_listview_history.listview	/usr/resource/layout/theme1/listview/vg_listview_history.listview
 pull	english__songlist.ini	/usr/resource/str/english/songlist.ini
 pull	hiby_player.stock	/usr/bin/hiby_player
