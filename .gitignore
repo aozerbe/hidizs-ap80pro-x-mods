@@ -13,3 +13,6 @@ tools/legacy-adb/legacy_adb
 tools/legacy-adb/adb_probe
 __pycache__/
 *.pyc
+
+# theme build artifacts (reproducible)
+themes/ap80-unified/generated/
