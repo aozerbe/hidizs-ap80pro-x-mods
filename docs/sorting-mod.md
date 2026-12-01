@@ -25,6 +25,7 @@ no persistent partition changes** — and rollback is a file copy away.
 |---|---|---|
 | songlist menu layout | 3 entries visible | 4th entry (recent icon + label) visible |
 | list row layout | only `vg_listview_history` exists | added `vg_listview_recent_add` clone |
+| top module strip | songs-list icon has only indices 0–2 | added index-3 clock/recent normal+focus images |
 | language strings (12 languages) | `<history>` = "Recents" etc. | `<history>` = "Latest played" wording + new `<recent_add>` string |
 | hidden prepared statement 1 | `SELECT * FROM RECENT_TABLE ORDER BY ctime desc limit ? offset ?` | reads `MEDIA_TABLE` instead |
 | hidden prepared statement 2 | `SELECT COUNT(id) FROM RECENT_TABLE` | counts `MEDIA_TABLE` instead |
@@ -46,7 +47,7 @@ normally empty, which is why the dormant feature never showed anything;
 ## Step 1 — back up on the device itself
 
 ```text
-exec	backup.out	mkdir -p /data/ap80_stock_backup_sorting && cp /usr/bin/hiby_player /data/ap80_stock_backup_sorting/ && cp /usr/resource/layout/theme1/hiby_main_songlist.view /data/ap80_stock_backup_sorting/ && cp -r /usr/resource/str /data/ap80_stock_backup_sorting/str
+exec	backup.out	mkdir -p /data/ap80_stock_backup_sorting && cp /usr/bin/hiby_player /data/ap80_stock_backup_sorting/ && cp /usr/resource/layout/theme1/hiby_main_songlist.view /data/ap80_stock_backup_sorting/ && cp /usr/resource/layout/theme1/hiby_module_label.view /data/ap80_stock_backup_sorting/ && cp /usr/resource/layout/theme1/hiby_module_label_c.view /data/ap80_stock_backup_sorting/ && cp -r /usr/resource/str /data/ap80_stock_backup_sorting/str
 ```
 
 `/data` is a writable partition that survives reboots — the backup is safe
@@ -67,6 +68,8 @@ your firmware build differs.
 ```text
 push	hiby_player.patched	/usr/bin/hiby_player
 push	patched_resources/hiby_main_songlist.view	/usr/resource/layout/theme1/hiby_main_songlist.view
+push	patched_resources/hiby_module_label.view	/usr/resource/layout/theme1/hiby_module_label.view
+push	patched_resources/hiby_module_label_c.view	/usr/resource/layout/theme1/hiby_module_label_c.view
 push	patched_resources/vg_listview_recent_add.listview	/usr/resource/layout/theme1/listview/vg_listview_recent_add.listview
 push	patched_resources/english__songlist.ini	/usr/resource/str/english/songlist.ini
 ```
@@ -74,7 +77,7 @@ push	patched_resources/english__songlist.ini	/usr/resource/str/english/songlist.
 Add one `push` line per language you patched. Then verify on-device:
 
 ```text
-exec	verify.out	busybox sha256sum /usr/bin/hiby_player /usr/resource/layout/theme1/hiby_main_songlist.view /usr/resource/layout/theme1/listview/vg_listview_recent_add.listview
+exec	verify.out	busybox sha256sum /usr/bin/hiby_player /usr/resource/layout/theme1/hiby_main_songlist.view /usr/resource/layout/theme1/hiby_module_label.view /usr/resource/layout/theme1/hiby_module_label_c.view /usr/resource/layout/theme1/listview/vg_listview_recent_add.listview
 ```
 
 Compare against the expected values printed by the patch scripts.

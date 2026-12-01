@@ -6,9 +6,12 @@ or firmware image — they are never distributed here) into the modded set
 that exposes the dormant fourth songlist entry:
 
   1. hiby_main_songlist.view      -> adds the recent-added icon + label
-  2. vg_listview_history.listview -> cloned to vg_listview_recent_add.listview
+  2. hiby_module_label.view         -> adds indexed normal/focus clock icons
+                                     for the fourth songlist section
+                                     (also emitted as hiby_module_label_c.view)
+  3. vg_listview_history.listview -> cloned to vg_listview_recent_add.listview
                                      with renamed widget IDs
-  3. <lang>__songlist.ini          -> renames <history> to the 'latest played'
+  4. <lang>__songlist.ini          -> renames <history> to the 'latest played'
                                      wording and adds a <recent_add> string
                                      (UTF-16LE/CRLF preserved, 12 languages)
 
@@ -18,6 +21,7 @@ refused — applying this patch to any other firmware build is unsupported.
 
 Input directory contract (exact filenames):
   hiby_main_songlist.view            (required)
+  hiby_module_label.view             (required)
   vg_listview_history.listview       (required)
   english__songlist.ini              (optional, patched when present)
   french__songlist.ini, german__songlist.ini, italy__songlist.ini,
@@ -83,6 +87,7 @@ LANG_PATCHES = {
 
 INPUT_SHA256 = {
     'hiby_main_songlist.view':       '79d0d78ac4286a4b0704dc965890af63c26335df77cc2b9d451bc0282b957725',
+    'hiby_module_label.view':        'ba27480fadaea15632722fe2062a9810236285e7794fbc8dfa73592438603e11',
     'vg_listview_history.listview':  '68ce3a0b2f6344cbce56b0ebd45381a81b48c9ce2a49742a3ff9445b0728ad69',
     'english__songlist.ini':             '320a553cd8d1ae9692f856475e78eb2f413b0819c59a6ae8fec6ed9280dd7cd8',
     'french__songlist.ini':              'd6f87a58f5526b3d8dff822c102871cdd52096c2295e5f12969c969730e95093',
@@ -100,6 +105,8 @@ INPUT_SHA256 = {
 
 OUTPUT_SHA256 = {
     'hiby_main_songlist.view':       '009361fc43a13aed69c7f69659892184aee0ec0318c9e35be1b5027003d5e220',
+    'hiby_module_label.view':        '9dd9eda29fde89e61a6f07b74e2b20b20f6a054805fd1c0fb9efc1c0bf14492c',
+    'hiby_module_label_c.view':      '9dd9eda29fde89e61a6f07b74e2b20b20f6a054805fd1c0fb9efc1c0bf14492c',
     'vg_listview_recent_add.listview': '3d8c11dc15205d7c44449843d34d3d00b4d19e00c375fdf03335dbcf4de2557e',
     'english__songlist.ini':             '516ff8dd1fe7233dcd49eb5c7644a50a8f83847c385e03890073379d99c19f1a',
     'french__songlist.ini':              '51a338469c8ae4fe72490b0dd1a1430aa25a1abe1d483b1c80beb1d4047bc73c',
@@ -130,6 +137,16 @@ def patch_view(data):
         return None, 'anchor not found exactly once'
     idx = data.find(VIEW_ANCHOR) + len(VIEW_FIRSTLINE)
     return data[:idx] + VIEW_INSERT + data[idx:], None
+
+
+def patch_module_label(data):
+    normal = b'\t\t\t"img_path_2":"module\\\\playlist.png",\r\n'
+    focus = b'\t\t\t"img_focus_path_2":"module\\\\playlist_s.png",\r\n'
+    if data.count(normal) != 1 or data.count(focus) != 1:
+        return None, 'module songs-list image anchors not found exactly once'
+    data = data.replace(normal, normal + b'\t\t\t"img_path_3":"module\\\\recent.png",\r\n', 1)
+    data = data.replace(focus, focus + b'\t\t\t"img_focus_path_3":"module\\\\recent_s.png",\r\n', 1)
+    return data, None
 
 
 def patch_listview(data):
@@ -170,10 +187,12 @@ def main():
     os.makedirs(args.output_dir, exist_ok=True)
 
     jobs = []  # (input filename, output filename, patcher)
-    for layout in ('hiby_main_songlist.view', 'vg_listview_history.listview'):
+    for layout in ('hiby_main_songlist.view', 'hiby_module_label.view', 'vg_listview_history.listview'):
         if not os.path.exists(os.path.join(args.input_dir, layout)):
             return fail(f'required input {layout!r} missing from input directory')
     jobs.append(('hiby_main_songlist.view', 'hiby_main_songlist.view', patch_view))
+    jobs.append(('hiby_module_label.view', 'hiby_module_label.view', patch_module_label))
+    jobs.append(('hiby_module_label.view', 'hiby_module_label_c.view', patch_module_label))
     jobs.append(('vg_listview_history.listview', 'vg_listview_recent_add.listview', patch_listview))
     skipped = []
     for lang in sorted(LANG_PATCHES):

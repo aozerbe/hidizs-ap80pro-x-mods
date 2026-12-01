@@ -94,19 +94,16 @@ Verify the pulled `hiby_player.stock` SHA256 is
 
 ## Binary transfers
 
-Shell streams are pseudo-terminals: without countermeasures, newline
-expansion corrupts binary output. For binary-safe reads through `exec`,
-force raw mode first:
+`legacy_adb` `push` and `pull` use the device's standard legacy ADB `sync:`
+service when it opens. This is binary-safe and avoids pseudo-terminal echo,
+newline translation, hex encoding, and shell close/flush races. If the
+service cannot be opened, the client falls back to the older shell/`dd`
+implementation; a failure after sync has opened is not silently retried.
 
-```text
-exec	mtd2-kernel.bin	stty raw -echo 2>/dev/null; cat /dev/mtd2
-```
-
-The `pull` operation already wraps this pattern. For host→device writes,
-`push` uses a byte-exact `dd bs=1 count=N` receive on the device side —
-unlike `cat`, `dd` exits by itself after the payload, avoiding the legacy
-adbd close/flush race. Large single transfers can still choke the transport;
-prefer multiple smaller files over one large stream.
+When installing a live system file, do not push directly over the target:
+legacy sync `SEND` unlinks the destination before writing. Push a temporary
+file in the same directory, verify its SHA256 on-device, then rename it over
+the target only after the hash matches.
 
 ## Flash map (for reference backups)
 

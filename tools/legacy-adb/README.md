@@ -53,8 +53,8 @@ per line; empty lines and lines starting with `#` are ignored:
 | operation | format | meaning |
 |---|---|---|
 | `exec` | `exec␣TAB␣outfile␣TAB␣shell command` | run shell command on device, stream stdout into local `outfile` |
-| `pull` | `pull␣TAB␣outfile␣TAB␣remote path` | copy a device file to the host (`cat` streaming) |
-| `push` | `push␣TAB␣localfile␣TAB␣remote path` | write a local file to the device (byte-exact `dd` receive) |
+| `pull` | `pull␣TAB␣outfile␣TAB␣remote path` | copy a device file to the host (binary-safe `sync:` service when available) |
+| `push` | `push␣TAB␣localfile␣TAB␣remote path` | write a local file to the device (binary-safe `sync:` service when available) |
 | `probe` | `probe␣TAB␣-␣TAB␣service` | test whether an adb service name opens (diagnostic) |
 
 Notes:
@@ -62,9 +62,13 @@ Notes:
 - Fields are **tab-separated**, not space-separated.
 - The batch **aborts on the first failed operation**; the status log tells
   you which line failed and why (`done 0` = everything succeeded).
-- `push` uses `dd bs=1 count=N` on the device side, which exits by itself
-  after the payload — this deliberately avoids the legacy adbd close/flush
-  race that corrupts or hangs naive `cat`-based transfers.
+- `push`/`pull` first use the standard legacy ADB `sync:` service, avoiding
+  pseudo-terminal newline/echo corruption entirely. If `sync:` cannot be
+  opened, the client falls back to the older shell streaming implementation.
+  A failure after sync has opened is not silently retried through the fallback.
+- Important installation detail: the legacy sync server unlinks the target of
+  `SEND` before writing. For live system files, push to a temporary filename
+  in the destination directory, hash-verify it, then rename it into place.
 - Shell streams are pseudo-terminals. For binary-safe `exec` output use raw
   mode first, e.g. `stty raw -echo 2>/dev/null; cat /dev/mtd2` — see
   [docs/adb-access.md](../../docs/adb-access.md#binary-transfers).

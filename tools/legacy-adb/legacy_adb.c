@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/stat.h>
 #include <libusb-1.0/libusb.h>
 
 #define ADB_VERSION 0x01000000U
@@ -140,6 +141,250 @@ static int adb_connect(adbusb*a){
 static void adb_close(adbusb*a){
     if(a->h){libusb_release_interface(a->h,0);libusb_close(a->h);}
     if(a->ctx)libusb_exit(a->ctx);
+}
+
+typedef struct {
+    adbusb *a;
+    uint32_t local,remote;
+    int established,closed;
+    unsigned char *buf;
+    size_t len,pos,cap;
+} adb_stream;
+
+enum { STREAM_NONE=0, STREAM_OKAY=1, STREAM_WRTE=2, STREAM_CLOSE=3, STREAM_ERROR=-1 };
+
+static int stream_append(adb_stream*s,const unsigned char*data,size_t len){
+    if(!len)return 0;
+    if(s->pos){
+        memmove(s->buf,s->buf+s->pos,s->len-s->pos);
+        s->len-=s->pos;s->pos=0;
+    }
+    if(s->len+len>s->cap){
+        size_t need=(s->cap?s->cap:8192);
+        while(need<s->len+len)need*=2;
+        unsigned char*nbuf=realloc(s->buf,need);
+        if(!nbuf)return -1;
+        s->buf=nbuf;s->cap=need;
+    }
+    memcpy(s->buf+s->len,data,len);
+    s->len+=len;
+    return 0;
+}
+
+static int stream_pump(adb_stream*s){
+    amsg m;
+    adbusb*a=s->a;
+    if(recv_msg(a,&m))return STREAM_ERROR;
+    uint32_t c=m.cmd;
+    if(c==mkid('C','N','X','N')){
+        free_msg(&m);
+        return STREAM_NONE;
+    }
+    if((c==mkid('O','K','A','Y')||c==mkid('W','R','T','E')||c==mkid('C','L','S','E'))&&m.arg1!=s->local){
+        log_msg("stream_ignore_stale",&m);
+        if(c==mkid('W','R','T','E'))send_msg(a,mkid('O','K','A','Y'),m.arg1,m.arg0,NULL,0);
+        if(c==mkid('C','L','S','E'))send_msg(a,mkid('C','L','S','E'),m.arg1,m.arg0,NULL,0);
+        free_msg(&m);
+        return STREAM_NONE;
+    }
+    if(c==mkid('O','K','A','Y')){
+        if(!s->remote)s->remote=m.arg0;
+        free_msg(&m);
+        return STREAM_OKAY;
+    }
+    if(c==mkid('W','R','T','E')){
+        if(!s->remote)s->remote=m.arg0;
+        int bad=stream_append(s,m.data,m.len);
+        if(send_msg(a,mkid('O','K','A','Y'),s->local,m.arg0,NULL,0))bad=1;
+        free_msg(&m);
+        return bad?STREAM_ERROR:STREAM_WRTE;
+    }
+    if(c==mkid('C','L','S','E')){
+        s->closed=1;
+        send_msg(a,mkid('C','L','S','E'),s->local,m.arg0,NULL,0);
+        free_msg(&m);
+        return STREAM_CLOSE;
+    }
+    log_msg("stream_unexpected",&m);
+    free_msg(&m);
+    return STREAM_ERROR;
+}
+
+static void stream_cleanup(adb_stream*s){
+    if(s->established&&!s->closed)send_msg(s->a,mkid('C','L','S','E'),s->local,s->remote,NULL,0);
+    free(s->buf);
+    memset(s,0,sizeof(*s));
+}
+
+static int stream_open(adbusb*a,const char*service_name,adb_stream*s){
+    memset(s,0,sizeof(*s));
+    s->a=a;
+    s->local=a->next_local_id++;
+    if(!s->local)s->local=a->next_local_id=1;
+    size_t slen=strlen(service_name)+1;
+    if(send_msg(a,mkid('O','P','E','N'),s->local,0,(const unsigned char*)service_name,(uint32_t)slen))return -1;
+    for(int guard=0;guard<100;guard++){
+        int ev=stream_pump(s);
+        if(ev==STREAM_OKAY){s->established=1;return 0;}
+        if(ev==STREAM_ERROR||ev==STREAM_CLOSE)return -1;
+    }
+    return -1;
+}
+
+static int stream_wait_write_okay(adb_stream*s){
+    for(int guard=0;guard<200;guard++){
+        int ev=stream_pump(s);
+        if(ev==STREAM_OKAY)return 0;
+        if(ev==STREAM_ERROR||ev==STREAM_CLOSE)return -1;
+    }
+    return -1;
+}
+
+static int stream_write(adb_stream*s,const unsigned char*data,size_t len){
+    size_t off=0;
+    do{
+        size_t n=len-off;
+        if(n>ADB_MAXDATA)n=ADB_MAXDATA;
+        if(send_msg(s->a,mkid('W','R','T','E'),s->local,s->remote,data+off,(uint32_t)n))return -1;
+        if(stream_wait_write_okay(s))return -1;
+        off+=n;
+    }while(off<len);
+    return 0;
+}
+
+static long stream_read(adb_stream*s,unsigned char*out,size_t want){
+    for(;;){
+        size_t avail=s->len-s->pos;
+        if(avail){
+            size_t n=avail<want?avail:want;
+            memcpy(out,s->buf+s->pos,n);
+            s->pos+=n;
+            if(s->pos==s->len)s->pos=s->len=0;
+            return (long)n;
+        }
+        if(s->closed)return 0;
+        int ev=stream_pump(s);
+        if(ev==STREAM_ERROR)return -1;
+    }
+}
+
+static int stream_read_exact(adb_stream*s,unsigned char*out,size_t want){
+    size_t got=0;
+    while(got<want){
+        long n=stream_read(s,out+got,want-got);
+        if(n<=0)return -1;
+        got+=(size_t)n;
+    }
+    return 0;
+}
+
+#define SYNC_OPEN_FAILED 60
+#define SYNC_CHUNK 3072
+
+static int sync_request(adb_stream*s,uint32_t id,const char*path){
+    size_t plen=strlen(path);
+    if(plen>1024)return -1;
+    unsigned char req[8+1024];
+    le32(req,id);le32(req+4,(uint32_t)plen);
+    memcpy(req+8,path,plen);
+    return stream_write(s,req,plen+8);
+}
+
+static int sync_read_status(adb_stream*s){
+    unsigned char hdr[8];
+    if(stream_read_exact(s,hdr,8))return 51;
+    uint32_t id=rd32(hdr),len=rd32(hdr+4);
+    if(len>1024*1024)return 52;
+    char *msg=NULL;
+    if(len){
+        msg=malloc(len+1);
+        if(!msg)return 53;
+        if(stream_read_exact(s,(unsigned char*)msg,len)){free(msg);return 54;}
+        msg[len]=0;
+    }
+    if(id==mkid('O','K','A','Y')){free(msg);return 0;}
+    if(id==mkid('F','A','I','L')){
+        fprintf(stderr,"sync remote error: %s\n",msg?msg:"unknown");
+        free(msg);
+        return 55;
+    }
+    fprintf(stderr,"sync unexpected status %.4s len=%u\n",(char*)&id,len);
+    free(msg);
+    return 56;
+}
+
+static int sync_push_file(adbusb*a,const char*localfile,const char*remotepath){
+    struct stat st;
+    if(stat(localfile,&st)){fprintf(stderr,"stat %s: %s\n",localfile,strerror(errno));return 21;}
+    FILE*in=fopen(localfile,"rb");
+    if(!in){fprintf(stderr,"open input %s: %s\n",localfile,strerror(errno));return 21;}
+    adb_stream s;
+    if(stream_open(a,"sync:",&s)){fclose(in);return SYNC_OPEN_FAILED;}
+    size_t namelen=strlen(remotepath)+24;
+    char*name=malloc(namelen);
+    if(!name){stream_cleanup(&s);fclose(in);return 61;}
+    snprintf(name,namelen,"%s,0%o",remotepath,(unsigned)(st.st_mode&0777));
+    int rc=0;
+    if(sync_request(&s,mkid('S','E','N','D'),name)){rc=62;goto out;}
+    for(;;){
+        unsigned char packet[8+SYNC_CHUNK];
+        size_t n=fread(packet+8,1,SYNC_CHUNK,in);
+        if(n){
+            le32(packet,mkid('D','A','T','A'));le32(packet+4,(uint32_t)n);
+            if(stream_write(&s,packet,n+8)){rc=63;goto out;}
+        }
+        if(n<SYNC_CHUNK)break;
+    }
+    if(ferror(in)){rc=64;goto out;}
+    unsigned char done[8];
+    le32(done,mkid('D','O','N','E'));le32(done+4,(uint32_t)st.st_mtime);
+    if(stream_write(&s,done,8)){rc=65;goto out;}
+    rc=sync_read_status(&s);
+out:
+    free(name);
+    stream_cleanup(&s);
+    fclose(in);
+    return rc;
+}
+
+static int sync_pull_file(adbusb*a,const char*outfile,const char*remotepath){
+    FILE*out=fopen(outfile,"wb");
+    if(!out){fprintf(stderr,"open output %s: %s\n",outfile,strerror(errno));return 11;}
+    adb_stream s;
+    if(stream_open(a,"sync:",&s)){fclose(out);return SYNC_OPEN_FAILED;}
+    int rc=0;
+    if(sync_request(&s,mkid('R','E','C','V'),remotepath)){rc=71;goto out;}
+    for(;;){
+        unsigned char hdr[8];
+        if(stream_read_exact(&s,hdr,8)){rc=72;goto out;}
+        uint32_t id=rd32(hdr),len=rd32(hdr+4);
+        if(len>1024*1024){rc=73;goto out;}
+        if(id==mkid('D','A','T','A')){
+            unsigned char*buf=malloc(len?len:1);
+            if(!buf){rc=74;goto out;}
+            if(stream_read_exact(&s,buf,len)){free(buf);rc=75;goto out;}
+            if(len&&fwrite(buf,1,len,out)!=len){free(buf);rc=76;goto out;}
+            free(buf);
+        }else if(id==mkid('D','O','N','E')){
+            rc=0;goto out;
+        }else if(id==mkid('F','A','I','L')){
+            char*msg=malloc(len+1);
+            if(msg){
+                if(stream_read_exact(&s,(unsigned char*)msg,len))len=0;
+                msg[len]=0;
+                fprintf(stderr,"sync remote error: %s\n",msg);
+                free(msg);
+            }
+            rc=77;goto out;
+        }else{
+            fprintf(stderr,"sync unexpected packet %.4s len=%u\n",(char*)&id,len);
+            rc=78;goto out;
+        }
+    }
+out:
+    stream_cleanup(&s);
+    if(fclose(out)&&!rc)rc=79;
+    return rc;
 }
 
 static int run_shell_stream(adbusb*a,const char*command,const char*outfile){
@@ -382,17 +627,21 @@ int main(int argc,char**argv){
             rc=probe_open_stream(&a,two);
             fprintf(status,"probe\t%s\t%d\n",two,rc);
         }else if(!strcmp(op,"pull")){
-            char*quoted=shell_quote(two);
-            if(!quoted){fprintf(status,"pull\t%s\t20\n",one);overall=2;break;}
-            size_t len=strlen(quoted)+5;
-            char*cmd=malloc(len+1);
-            snprintf(cmd,len+1,"cat %s",quoted);
-            free(quoted);
-            rc=run_shell_stream(&a,cmd,one);
-            free(cmd);
+            rc=sync_pull_file(&a,one,two);
+            if(rc==SYNC_OPEN_FAILED){
+                char*quoted=shell_quote(two);
+                if(!quoted){fprintf(status,"pull\t%s\t20\n",one);overall=2;break;}
+                size_t len=strlen(quoted)+5;
+                char*cmd=malloc(len+1);
+                snprintf(cmd,len+1,"cat %s",quoted);
+                free(quoted);
+                rc=run_shell_stream(&a,cmd,one);
+                free(cmd);
+            }
             fprintf(status,"pull\t%s\t%d\n",one,rc);
         }else if(!strcmp(op,"push")){
-            rc=write_file_stream(&a,one,two);
+            rc=sync_push_file(&a,one,two);
+            if(rc==SYNC_OPEN_FAILED)rc=write_file_stream(&a,one,two);
             fprintf(status,"push\t%s\t%s\t%d\n",one,two,rc);
         }else{
             fprintf(status,"unknown\t%s\n",op);overall=2;break;
