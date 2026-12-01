@@ -21,7 +21,7 @@ original redraws.
 | USB screen icon | `usb/usb.png` | upstream 300×300 downscaled to native 218×218 |
 | TF/OTG explorer icons | `touch_list/tf.png`, `otg.png` | upstream 57×57 adapted to native 72×72 |
 | Battery fill/shells | `topbar/battery*.png` | green fill, blue-grey shells, orange charge bolt — native 10×15, same alpha geometry as stock |
-| Screensaver arrow | `screensavers/arrow.png` + patched `layout/theme1/hiby_screensavers.view` | upstream swipe-unlock arrow beside the lock icon (lock shifted left) |
+| Screensaver arrow | `screensavers/arrow.png` + patched `layout/theme1/hiby_screensavers.view` | upstream swipe-unlock arrow, horizontally centered; stock lock icon blanked with a transparent `lock.png` (it rendered as a second old-style arrow) |
 
 Explicitly not included (upstream design doesn't map): launcher grid,
 pull-down menu, dialogs, boot animation.
@@ -79,7 +79,9 @@ Rollback also deletes the net-new `screensavers/arrow.png`.
 - The 10×15 battery and 320×1 progress bar leave zero room for detail;
   they are flat-color redraws "in upstream spirit", not scaled copies.
 - The screensaver arrow is always visible on the screensaver (upstream
-  behaves the same); the firmware only toggles the lock icon.
+  behaves the same). The stock lock icon is a transparent placeholder —
+  verified on-device that the stock graphic rendered as a duplicate
+  old-style arrow next to the new one.
 - TF/OTG icons are upscaled 57→72 and may be slightly soft.
 - Visual feedback may warrant a revision round — coordinates in
   `patch_layouts.py` are first-pass estimates.

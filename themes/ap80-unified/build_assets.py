@@ -100,6 +100,15 @@ def make_battery():
     print('topbar/charge_icon.png: redrawn orange bolt (10x15)')
 
 
+def make_transparent_lock():
+    """33x26 fully transparent replacement for the stock lock/arrow icon.
+    The firmware toggles the widget by name, so the layout block must stay;
+    a transparent image removes the duplicated old arrow with zero layout risk."""
+    im = Image.new('RGBA', (33, 26), (0, 0, 0, 0))
+    save(im, 'litegui/theme1/screensavers/lock.png')
+    print('screensavers/lock.png: transparent placeholder (33x26)')
+
+
 def make_cursor():
     """9x11 solid disc in upstream white (stock alpha shape is a solid disc;
     recolour only, no geometry change)."""
@@ -150,6 +159,7 @@ def main():
     print('screensavers/arrow.png: copied upstream arrow (30x30, net-new)')
     # --- original redraws ---
     make_battery()
+    make_transparent_lock()
     make_cursor()
     make_progress()
     # --- manifest ---

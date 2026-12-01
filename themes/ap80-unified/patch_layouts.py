@@ -14,7 +14,7 @@ import sys
 
 INPUT_SHA256 = 'f850e1bfe581e4ab76f9175408608f5d26f14f4a63e9a831dba1b5e307388633'
 # filled in after first proven build; enforced once recorded
-OUTPUT_SHA256 = '2419774d03caeb7f7bebc9e4fff09885d56232f554f72cbb4c0073831e9f2ebe'
+OUTPUT_SHA256 = '1df77136b65b86b98f4637f2b09977cfada1bb99da630ae6b3408b336f8a67ae'
 
 LOCK_ANCHOR = b'"x":164,\r\n\t\t\t"y":420,\r\n\t\t\t"visible":"hide",'
 LOCK_REPLACEMENT = b'"x":142,\r\n\t\t\t"y":416,\r\n\t\t\t"visible":"hide",'
@@ -24,7 +24,7 @@ ARROW_BLOCK = (
     b'\t\t"imageview":{\r\n'
     b'\t\t\t"name":"screensavers_iv_arrow",\r\n'
     b'\t\t\t"img_path":"screensavers\\\\arrow.png",\r\n'
-    b'\t\t\t"x":187,\r\n'
+    b'\t\t\t"x":165,\r\n'
     b'\t\t\t"y":414,\r\n'
     b'\t\t\t"imageview":true\r\n'
     b'\t\t},\r\n'
@@ -37,9 +37,6 @@ def fail(msg):
 
 
 def patch(data):
-    if data.count(LOCK_ANCHOR) != 1:
-        return None, 'lock coordinate anchor not found exactly once'
-    data = data.replace(LOCK_ANCHOR, LOCK_REPLACEMENT, 1)
     if data.count(INSERT_ANCHOR) != 1:
         return None, 'viewgroup anchor not found exactly once'
     idx = data.find(INSERT_ANCHOR)
