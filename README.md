@@ -64,6 +64,7 @@ itself. Current state of every experiment:
 | [tools/firmware/](tools/firmware/) | static firmware analysis: UBIFS extractor, MIPS disassembler helper |
 | [patches/](patches/) | reproducible, hash-verified patch scripts for the sorting mod |
 | [docs/firmware-analysis.md](docs/firmware-analysis.md) | firmware package/kernel/rootfs internals |
+| [docs/unified-theme-port.md](docs/unified-theme-port.md) | Unified Theme inspired asset/layout port (experimental) |
 | [docs/adb-access.md](docs/adb-access.md) | root shell access walkthrough + flash map |
 | [docs/media-database.md](docs/media-database.md) | SQLite library schema reference |
 | [docs/sorting-mod.md](docs/sorting-mod.md) | the Latest-added mod guide |

@@ -50,3 +50,8 @@ read this before trusting anything.
 The most valuable contributions right now are **test reports from other
 devices/firmware builds**: does the legacy-ADB access path work on your
 unit, and do the stock hashes match? See [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+
+## Experimental
+
+- **Unified Theme port (practical subset)** — see [unified-theme-port.md](unified-theme-port.md).
