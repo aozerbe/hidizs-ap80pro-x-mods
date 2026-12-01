@@ -56,6 +56,8 @@ def main():
     # backup.batch: pull every stock target that exists on device (arrow is net-new, still harmless if pull fails)
     lines = []
     for rel, dev in entries:
+        if rel.endswith('screensavers/arrow.png'):
+            continue  # net-new file, nothing to back up; a failed pull aborts the batch
         lines.append(f'pull\tbackup-stock/{rel}\t{dev}')
     open(os.path.join(BATCHES, 'backup.batch'), 'w').write('\n'.join(lines) + '\n')
 
