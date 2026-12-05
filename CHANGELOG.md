@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-05
+
+Verified on-device audio milestone for DOOM Classic through the dual-ESS ES9219C headphone DAC.
+
+### Added
+
+- **Native dual-ESS ES9219C headphone audio for DOOM Classic** (`tools/doom/i_sound_ap80.c`):
+  - Drives ALSA card 0 (`hw:0,0`, `44100 Hz` 16-bit stereo PCM) via stock
+    `/usr/bin/aplay` and `/usr/bin/amixer` with automatic 3.5 mm headset /
+    2.5 mm balanced jack routing (`Output Port Switch` + `/sys/class/switch/balance/state`)
+    and clean `Hardware Mute` handoff on launch and exit.
+  - 16-channel stereo DMX SFX mixer with linear resampling and classic DOOM
+    stereo separation.
+  - 16-voice polyphonic DMX MUS synthesizer (FM guitars, bass, pads, brass,
+    and channel-15 percussion) playing classic DOOM music directly from WAD
+    lumps with zero external libraries.
+- **Physical volume wheel control in DOOM** (`tools/doom/doomgeneric_ap80.c`):
+  maps the AP80 scroll wheel directly to real ES9219C hardware attenuation
+  (using stock `ot_devices.json`'s `MDB` curve) with a live cyan volume bar
+  above the touch control deck.
+
 ## [0.2.0] - 2026-12-05
 
 Verified on-device milestone: true per-file **Latest added** timestamps, the complete **Unified Theme** port, and native **DOOM Classic** on the main launcher screen.
@@ -61,5 +82,6 @@ Initial public release.
   status page
 - Build CI for the C tools
 
+[0.2.1]: https://github.com/aozerbe/hidizs-ap80pro-x-mods/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/aozerbe/hidizs-ap80pro-x-mods/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/aozerbe/hidizs-ap80pro-x-mods/releases/tag/v0.1.0

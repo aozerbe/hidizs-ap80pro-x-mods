@@ -13,12 +13,16 @@
  *   - Play/Pause button (164/200/201) : FIRE (also ENTER when in menu)
  *   - Next button       (163/106)     : USE / Open door
  *   - Prev button       (165/105)     : Cycle weapon (1..7)
- *   - Volume wheel      (115 / 114)   : Next / Prev weapon
+ *   - Volume wheel      (115 / 114)   : Headphone hardware volume (+/-)
  *   - Power / Home      (116 / 172)   : ESC (hold >= 1.5s to exit to HiBy Music)
  */
 
 #include "doomgeneric.h"
 #include "doomkeys.h"
+
+extern void I_ShutdownSound(void);
+extern void AP80_AudioAdjustVolume(int delta);
+extern int AP80_AudioGetVolume(void);
 
 #include <errno.h>
 #include <fcntl.h>
@@ -376,7 +380,10 @@ static void fb_draw_text_centered(uint8_t *base, int rx, int ry, int rw, int rh,
 static void draw_hud(uint8_t *base) {
     /* Dark obsidian deck below viewport */
     fb_fill_rect(base, 0, GAME_H, SCREEN_W, SCREEN_H - GAME_H, 0x0B0E14);
-    fb_fill_rect(base, 0, GAME_H, SCREEN_W, 2, 0x1E2C40);
+    /* Unified cyan hardware volume bar along top edge of deck (y=250..252) */
+    int vol_w = (AP80_AudioGetVolume() * SCREEN_W) / 100;
+    fb_fill_rect(base, 0, GAME_H, SCREEN_W, 3, 0x162030);
+    if (vol_w > 0) fb_fill_rect(base, 0, GAME_H, vol_w, 3, 0x19C9FB);
     /* D-Pad center cap */
     fb_draw_rect_border(base, 64, 356, 56, 56, 0x101622, 0x1E2C40);
 
@@ -394,6 +401,7 @@ static void draw_hud(uint8_t *base) {
 }
 
 static void cleanup_and_exit(int code) {
+    I_ShutdownSound();
     if (fb_mem && fb_mem != MAP_FAILED) {
         memset(fb_mem, 0, fb_size);
         munmap(fb_mem, fb_size);
@@ -559,6 +567,7 @@ static void apply_touch_actions(void) {
 static void poll_inputs(void) {
     struct mips32_input_event ev;
     int touch_changed = 0;
+    int vol_delta = 0;
 
     for (int i = 0; i < num_inputs; i++) {
         input_dev_t *d = &inputs[i];
@@ -661,10 +670,10 @@ static void poll_inputs(void) {
                         if (down) cycle_weapon(1);
                         break;
                     case 115: /* KEY_VOLUMEUP (wheel CW) */
-                        if (down) cycle_weapon(1);
+                        if (down) vol_delta += 4;
                         break;
                     case 114: /* KEY_VOLUMEDOWN (wheel CCW) */
-                        if (down) cycle_weapon(-1);
+                        if (down) vol_delta -= 4;
                         break;
                     case 116: /* KEY_POWER */
                     case 172: /* KEY_HOMEPAGE */
@@ -686,6 +695,9 @@ static void poll_inputs(void) {
 
     if (touch_changed) {
         apply_touch_actions();
+    }
+    if (vol_delta != 0) {
+        AP80_AudioAdjustVolume(vol_delta);
     }
     if (power_held && (DG_GetTicksMs() - power_down_ms) >= 1500) {
         want_exit = 1;
