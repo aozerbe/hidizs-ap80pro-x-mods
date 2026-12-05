@@ -47,22 +47,31 @@ Notable details:
   quote it or use it bare depending on context.
 - `dis_id`/`ck_id` are disc/track numbers; `cue_id` supports multi-track
   CUE sheets within one file row set.
-- `ctime`/`mtime` are Unix timestamps of when the row entered the library /
-  file metadata changed — **not** filesystem timestamps.
+- `ctime`/`mtime` are Unix timestamps populated by `hiby_player`'s library
+  scanner via `FindFirstFile` (`0x46c340`) / `FindNextFile` (`0x46c240`).
 
-## The ctime clustering problem
+## The stock `ctime` clustering bug (and 4-byte fix)
 
-`ctime` reflects the scan batch, not the calendar order files appeared on
-the card. On the reference device, the overwhelming majority of the library
-shares *one* mass-scan `ctime` value, with only recent smaller batches
-distinct. Consequences for `ORDER BY ctime desc` (the
-[sorting mod](sorting-mod.md) ordering):
+On stock firmware **2023-07-17**, every track in a directory shares the **same**
+`ctime` and `mtime` — specifically its **parent directory's** filesystem
+timestamp rather than the file's own timestamp. Earlier notes assumed this was a
+scan-batch timestamp, but disassembling `hiby_player` revealed the real cause:
 
-- recently copied batches order correctly and meaningfully;
-- everything from the initial mass scan is one giant tie — within it, order
-  is arbitrary (effectively scan order);
-- copying albums to the card in small batches over time produces a more
-  useful Latest-added view than one giant initial sync.
+- The main library scanner at `0x6ea8b4` calls `FindFirstFile` (`0x46c340`) with
+  `flags = 0` (`move $6, $zero` at `0x6ea8ac`) instead of `0x80000000`
+  (`lui $6, 0x8000`, which stock `hiby_player` already passes at `0x435a48`,
+  `0x432090`, `0x52b704`, and `0x52ba40`).
+- Because bit 31 of `flags` is 0, `FindNextFile` (`0x46c240`) skips
+  `__xstat64()` on individual files, leaving `find_data.ctime`/`mtime` stuck at
+  the parent directory's timestamp from `FindFirstFile`.
+- On an exFAT SD card where each file has accurate 2-second-resolution
+  `st_ctime` and `st_mtime`, patching that single 4-byte instruction at
+  `0x6ea8ac` (`21 30 00 00` → `00 80 06 3c`, now included by default in
+  [patch_hiby_player_sql.py](../patches/patch_hiby_player_sql.py)) makes every
+  library rescan record true per-file timestamps across `MEDIA_TABLE`,
+  `CTIME_TABLE`, and `MTIME_TABLE` (verified on-device: distinct `ctime` jumped
+  from ~7 folder buckets to **657 distinct `ctime` / 985 distinct `mtime`**
+  values across 1,572 tracks).
 
 ## Inspecting the database yourself
 

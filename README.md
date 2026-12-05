@@ -1,6 +1,6 @@
 # hidizs-ap80pro-x-mods
 
-**Firmware research, root-access tooling, and sorting mods for the Hidizs AP80 Pro-X digital audio player.**
+**Firmware research, root-access tooling, sorting mods, a complete Unified Theme port, and native DOOM Classic for the Hidizs AP80 Pro-X digital audio player.**
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Platform: Linux](https://img.shields.io/badge/platform-Linux-informational)
@@ -25,12 +25,21 @@
   diagnosis, the hidden test-mode activation path, and a working
   libusb client are all here: [docs/adb-access.md](docs/adb-access.md),
   [tools/legacy-adb](tools/legacy-adb/).
-- **A "Latest added" songlist entry.** The firmware ships a dormant
-  recently-added view — UI assets, list wiring and prepared SQL all present
-  but unused. The [sorting mod](docs/sorting-mod.md) exposes it with a
-  length-preserving binary patch plus resource patches, verified byte-exact
-  by hash against the on-device proven state. No flashing, rollback is a
-  file copy.
+- **A truly useful "Latest added" songlist entry.** The firmware ships a
+  dormant recently-added view AND a scanner bug (`0x6ea8ac` passing `flags=0`
+  to `FindFirstFile`) that stamped every file with its parent folder's date.
+  The [sorting mod](docs/sorting-mod.md) exposes the view, fixes the 4-byte
+  scanner flag so every rescan records true per-file `st_ctime`/`st_mtime`,
+  and sorts the full library newest-first.
+- **Complete Unified Theme port.** A 220-file dark obsidian + cyan-blue
+  adaptation of [hiby-mods Unified Theme](docs/unified-theme-port.md) across
+  all daily AP80 Pro-X screens (Launcher, Now Playing, Quick Menus, Library,
+  Topbar, Volume wheel, Screensaver, and cyan lyric highlight).
+- **DOOM Classic on the main launcher screen.** Native static MIPS32LE
+  `doomgeneric` port with Ingenic SLCD DMA refresh, `480×360` rotated
+  hardware framebuffer mapping, GT9XX multi-touch gamepad + physical
+  button/wheel controls, and clean return to HiBy Music without rebooting:
+  [docs/doom-port.md](docs/doom-port.md), [tools/doom/](tools/doom/).
 - **Full firmware format documentation.** The `update.upt` package is
   ISO-9660 with a MIPS uImage kernel and a raw UBIFS rootfs — parseable and
   extractable with the included tooling: [docs/firmware-analysis.md](docs/firmware-analysis.md),
@@ -52,9 +61,12 @@ adb kill-server     # free the interface from any modern adb
 ./legacy_adb my.batch my.status
 ```
 
-Then follow **[docs/sorting-mod.md](docs/sorting-mod.md)** for the mod
-itself. Current state of every experiment:
-**[docs/status.md](docs/status.md)**.
+Then pick any of the verified guides:
+
+- **Latest added sorting & scanner fix:** [docs/sorting-mod.md](docs/sorting-mod.md)
+- **Complete Unified Theme port:** [docs/unified-theme-port.md](docs/unified-theme-port.md)
+- **DOOM Classic launcher port:** [docs/doom-port.md](docs/doom-port.md)
+- **Full verified status:** [docs/status.md](docs/status.md)
 
 ## Repository map
 
@@ -62,9 +74,12 @@ itself. Current state of every experiment:
 |---|---|
 | [tools/legacy-adb/](tools/legacy-adb/) | libusb ADB client for the legacy split-write gadget (`legacy_adb`, `adb_probe`) |
 | [tools/firmware/](tools/firmware/) | static firmware analysis: UBIFS extractor, MIPS disassembler helper |
-| [patches/](patches/) | reproducible, hash-verified patch scripts for the sorting mod |
+| [tools/doom/](tools/doom/) | native MIPS32LE DOOM Classic backend (`doomgeneric_ap80.c`), builder, and launcher patcher |
+| [patches/](patches/) | reproducible, hash-verified patch scripts for the sorting mod & scanner fix |
+| [themes/ap80-unified/](themes/ap80-unified/) | complete AP80-native Unified Theme asset builder & legacy-ADB batch installer |
 | [docs/firmware-analysis.md](docs/firmware-analysis.md) | firmware package/kernel/rootfs internals |
-| [docs/unified-theme-port.md](docs/unified-theme-port.md) | Unified Theme inspired asset/layout port (experimental) |
+| [docs/unified-theme-port.md](docs/unified-theme-port.md) | complete Unified Theme port guide (verified on-device) |
+| [docs/doom-port.md](docs/doom-port.md) | DOOM Classic port, Ingenic SLCD DMA notes, and launcher integration |
 | [docs/adb-access.md](docs/adb-access.md) | root shell access walkthrough + flash map |
 | [docs/media-database.md](docs/media-database.md) | SQLite library schema reference |
 | [docs/sorting-mod.md](docs/sorting-mod.md) | the Latest-added mod guide |
@@ -77,7 +92,7 @@ itself. Current state of every experiment:
   reproducible patch scripts, documentation.
 - **Out of scope:** firmware repacking/flashing (format documented, updater
   behaviour unknown — treated as a separate, riskier project), distributing
-  any proprietary Hidizs content.
+  any proprietary Hidizs firmware or commercial game WAD files.
 
 Patches are verified against stock firmware **2023-07-17**
 (`hiby_player` SHA256 `ae41b427…`). Other builds are untested — the scripts
