@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Per-file scanner timestamp fix (`0x6ea8ac`)** in `patch_hiby_player_sql.py`:
+  changes `FindFirstFile` `flags` from `0` to `0x80000000` (`lui $6, 0x8000`)
+  so `FindNextFile` calls `__xstat64()` on each file instead of clumping entire
+  directories under their parent folder's timestamp. Verified on-device (657
+  distinct `ctime` / 985 distinct `mtime` across 1,572 tracks) with full-library
+  newest-first ordering as the new default.
+- **Complete Unified Theme port** (`themes/ap80-unified/`): expanded from 14
+  assets to 220 verified assets across all daily screens (Launcher, Now
+  Playing, Quick Menus, Topbar, Category/Module/Lists, Volume wheel, Charge,
+  DAC, Settings widgets, Screensaver, and cyan `config.ini` lyrics), fixing
+  `manifest.txt` filtering and adding incremental `backup-missing.batch`.
+- **DOOM Classic port & main-screen launcher integration** (`tools/doom/`,
+  `docs/doom-port.md`): verified on-device static MIPS32LE `doomgeneric`
+  backend with Ingenic X1000E SLCD DMA refresh (`0x80044660`/`0x80044661`),
+  90° CCW `480×360` hardware framebuffer rotation (`fb32[(359 - x) * 480 + y]`),
+  GT9XX Type-A multitouch gamepad + hardware button/wheel controls, Page-1
+  launcher tile (`launcher_iv_record`), and deadlock-free raw-syscall handoff
+  (`--doom-launcher`).
 - Binary-safe ADB `sync:` push/pull support in `legacy_adb`, replacing fragile
   pseudo-terminal/hex transfer as the primary file-transfer path.
 - Verified top-strip icon fix in `patch_resources.py`: index 3 of the

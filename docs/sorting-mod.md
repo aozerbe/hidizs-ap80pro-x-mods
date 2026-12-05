@@ -27,13 +27,16 @@ no persistent partition changes** — and rollback is a file copy away.
 | list row layout | only `vg_listview_history` exists | added `vg_listview_recent_add` clone |
 | top module strip | songs-list icon has only indices 0–2 | added index-3 clock/recent normal+focus images |
 | language strings (12 languages) | `<history>` = "Recents" etc. | `<history>` = "Latest played" wording + new `<recent_add>` string |
-| hidden prepared statement 1 | `SELECT * FROM RECENT_TABLE ORDER BY ctime desc limit ? offset ?` | reads `MEDIA_TABLE` instead |
+| hidden prepared statement 1 | `SELECT * FROM RECENT_TABLE ORDER BY ctime desc limit ? offset ?` | reads `MEDIA_TABLE` instead (full library newest-first) |
 | hidden prepared statement 2 | `SELECT COUNT(id) FROM RECENT_TABLE` | counts `MEDIA_TABLE` instead |
+| library scanner `0x6ea8ac` | `move $6, $zero` (`FindFirstFile` `flags=0`, skips per-file `stat64`) | `lui $6, 0x8000` (enables per-file `st_ctime`/`st_mtime` on every scan) |
 
-The SQL patch is length-preserving (NUL-padded) — binary size, offsets and
-control flow are untouched. `RECENT_TABLE` is a scan-delta table that is
+The SQL and scanner patches are both length-preserving — binary size, offsets,
+and control flow are untouched. `RECENT_TABLE` is a scan-delta table that is
 normally empty, which is why the dormant feature never showed anything;
-`MEDIA_TABLE` matches its schema exactly.
+`MEDIA_TABLE` matches its schema exactly. Fixing `0x6ea8ac` resolves the stock
+folder-timestamp clustering bug so newly copied files inside existing folders
+immediately sort to the top after a library rescan.
 
 ## Prerequisites
 
@@ -107,17 +110,18 @@ database.
 
 ## Known limitations
 
-- **ctime clustering**: most libraries were ingested in one mass scan, so
-  most rows share one `ctime` and order arbitrarily within it — see
-  [media-database.md](media-database.md#the-ctime-clustering-problem). New
-  copies you add afterwards order correctly.
-- **cap-50 is experimental**: the `--cap50` variant caps the list at 50
-  entries. It boots on-device after a clean power cycle, but whether the
-  cap displays correctly is unverified — see [status.md](status.md).
-- **Row icon cosmetics**: the desired clock/recent icon row-binding is not
-  fully solved; icon behaviour may be inconsistent.
-- **Library rescans** rebuild tables; the mod itself survives (it is in the
-  binary/resources, not the database) but ordering follows new scan times.
+- **Rescan required after installing the scanner fix**: existing rows keep
+  their old folder-clumped `ctime` until you run **Update Database** once with
+  the patched binary (`c69a1283…` or `43366fc7…`). After one rescan, every
+  track receives its true per-file filesystem `st_ctime`/`st_mtime`
+  ([media-database.md](media-database.md#the-stock-ctime-clustering-bug-and-4-byte-fix)).
+- **Low free space on `/`**: `ubi0:rootfs` only has ~4.5 MiB free while
+  `hiby_player` is 7.1 MiB. Stage the patched binary in `/data/hiby_player.new`,
+  verify its SHA256, stop `hiby_player.sh` then `hiby_player`, replace
+  `/usr/bin/hiby_player`, re-verify SHA256, remove `/data/hiby_player.new`, and
+  `sync` before rebooting.
+- **Optional `--cap50`**: pass `--cap50` if you prefer capping Latest added at
+  50 tracks; the default is now full-library newest-first.
 
 ## Rollback
 

@@ -16,3 +16,8 @@ __pycache__/
 
 # theme build artifacts (reproducible)
 themes/ap80-unified/generated/
+
+# DOOM build outputs & game data (never distribute WADs/binaries)
+*.wad
+*.WAD
+ap80_doom
