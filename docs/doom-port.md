@@ -43,10 +43,30 @@ Type-A multitouch (`SYN_MT_REPORT`, verified from `hgl_ts` at
 - **Physical buttons & wheel (active simultaneously):**
   - Play/Pause (`164`) → `FIRE`
   - Next (`163`) → `USE`
-  - Prev (`165`) / Volume wheel (`115`/`114`) → cycle weapons
+  - Prev (`165`) → cycle weapons
+  - Volume wheel (`115`/`114`) → real ES9219C headphone hardware volume (shown on the cyan bar above the gamepad HUD)
   - Power (`116`) → `ESC` (hold ≥ 1.5 s to force-exit cleanly back to HiBy Music)
 
-### 3. Clean launcher integration (no reboot needed)
+### 3. Native dual-ESS ES9219C headphone audio (SFX + MUS music)
+[tools/doom/i_sound_ap80.c](../tools/doom/i_sound_ap80.c) provides a zero-dependency
+native audio engine feeding stock `/usr/bin/aplay` (`hw:0,0`, `44100 Hz`, 16-bit
+stereo PCM) and configuring the AP80 Pro-X ALSA card 0 (`ap80pro`) via stock
+`/usr/bin/amixer`:
+
+- **Verified ALSA controls:** `Output Port Switch` (`2` = 3.5 mm main headphone
+  jack, `3` = 2.5 mm balanced auto-detected from `/sys/class/switch/balance/state`),
+  `Left/Right Playback Volume` (using the stock `/usr/resource/ot_devices.json`
+  `MDB` attenuation table), `Hardware Mute` (`0` on launch, cleanly restored to
+  `1` on exit), and `isDSD=0` / `DOP_EN=0`.
+- **16-channel stereo DMX SFX mixer:** parses native WAD `DS*` lumps with
+  linear interpolation (`11025`/`22050 Hz` → `44100 Hz`) and classic DOOM stereo
+  panning.
+- **16-voice polyphonic DMX MUS synthesizer:** decodes native WAD `D_*` MUS
+  lumps at 140 Hz (`315` samples/tick) with FM guitars, bass, pads, brass, and
+  channel-15 percussion so *At Doom's Gate* (E1M1) and every level's soundtrack
+  play directly out of the WAD with zero external libraries or soundfonts.
+
+### 4. Clean launcher integration (no reboot needed)
 - [tools/doom/patch_doom_launcher.py](../tools/doom/patch_doom_launcher.py)
   adds a **DOOM** tile wired to the dormant `launcher_iv_record` widget ID on
   Page 1 of `hiby_launcher.view` (moving `Step` to Page 2 bottom-left so zero

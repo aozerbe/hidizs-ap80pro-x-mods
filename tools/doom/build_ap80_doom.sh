@@ -28,7 +28,7 @@ SRCS=(
   dummy.c am_map.c doomdef.c doomstat.c dstrings.c d_event.c d_items.c
   d_iwad.c d_loop.c d_main.c d_mode.c d_net.c f_finale.c f_wipe.c g_game.c
   hu_lib.c hu_stuff.c info.c i_cdmus.c i_endoom.c i_joystick.c i_scale.c
-  i_sound.c i_system.c i_timer.c memio.c m_argv.c m_bbox.c m_cheat.c
+  i_system.c i_timer.c memio.c m_argv.c m_bbox.c m_cheat.c
   m_config.c m_controls.c m_fixed.c m_menu.c m_misc.c m_random.c p_ceilng.c
   p_doors.c p_enemy.c p_floor.c p_inter.c p_lights.c p_map.c p_maputl.c
   p_mobj.c p_plats.c p_pspr.c p_saveg.c p_setup.c p_sight.c p_spec.c
@@ -38,7 +38,7 @@ SRCS=(
   w_main.c w_wad.c z_zone.c w_file_stdc.c i_input.c i_video.c doomgeneric.c
 )
 
-echo "Compiling ${#SRCS[@]} doomgeneric sources + doomgeneric_ap80.c for MIPS32LE..."
+echo "Compiling ${#SRCS[@]} doomgeneric sources + doomgeneric_ap80.c + i_sound_ap80.c for MIPS32LE..."
 OBJS=()
 for src in "${SRCS[@]}"; do
   obj="$OBJDIR/${src%.c}.o"
@@ -50,6 +50,8 @@ for src in "${SRCS[@]}"; do
 done
 clang "${CFLAGS[@]}" -c "$HERE/doomgeneric_ap80.c" -o "$OBJDIR/doomgeneric_ap80.o" &
 OBJS+=("$OBJDIR/doomgeneric_ap80.o")
+clang "${CFLAGS[@]}" -c "$HERE/i_sound_ap80.c" -o "$OBJDIR/i_sound_ap80.o" &
+OBJS+=("$OBJDIR/i_sound_ap80.o")
 wait
 
 echo "Linking static MIPS32LE binary -> $OUT_BIN..."

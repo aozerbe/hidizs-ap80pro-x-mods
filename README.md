@@ -38,7 +38,9 @@
 - **DOOM Classic on the main launcher screen.** Native static MIPS32LE
   `doomgeneric` port with Ingenic SLCD DMA refresh, `480×360` rotated
   hardware framebuffer mapping, GT9XX multi-touch gamepad + physical
-  button/wheel controls, and clean return to HiBy Music without rebooting:
+  button/wheel controls, full dual-ESS ES9219C headphone audio (stereo DMX
+  SFX + built-in polyphonic MUS music synth + hardware volume wheel), and
+  clean return to HiBy Music without rebooting:
   [docs/doom-port.md](docs/doom-port.md), [tools/doom/](tools/doom/).
 - **Full firmware format documentation.** The `update.upt` package is
   ISO-9660 with a MIPS uImage kernel and a raw UBIFS rootfs — parseable and
@@ -74,7 +76,7 @@ Then pick any of the verified guides:
 |---|---|
 | [tools/legacy-adb/](tools/legacy-adb/) | libusb ADB client for the legacy split-write gadget (`legacy_adb`, `adb_probe`) |
 | [tools/firmware/](tools/firmware/) | static firmware analysis: UBIFS extractor, MIPS disassembler helper |
-| [tools/doom/](tools/doom/) | native MIPS32LE DOOM Classic backend (`doomgeneric_ap80.c`), builder, and launcher patcher |
+| [tools/doom/](tools/doom/) | native MIPS32LE DOOM Classic display/input (`doomgeneric_ap80.c`), ES9219C audio/MUS synth (`i_sound_ap80.c`), builder, and launcher patcher |
 | [patches/](patches/) | reproducible, hash-verified patch scripts for the sorting mod & scanner fix |
 | [themes/ap80-unified/](themes/ap80-unified/) | complete AP80-native Unified Theme asset builder & legacy-ADB batch installer |
 | [docs/firmware-analysis.md](docs/firmware-analysis.md) | firmware package/kernel/rootfs internals |

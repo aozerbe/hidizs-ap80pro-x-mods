@@ -24,10 +24,13 @@ jobs:
           echo "$output" | grep -q '^usage:'
           ldd tools/legacy-adb/legacy_adb | grep -q libusb
 
-      - name: Python syntax check
+      - name: Script syntax check
         run: |
           python3 -m py_compile tools/firmware/extract_ubifs_file.py tools/firmware/disassemble_stock.py
           python3 -m py_compile patches/patch_hiby_player_sql.py patches/patch_resources.py
+          python3 -m py_compile themes/ap80-unified/build_assets.py themes/ap80-unified/patch_layouts.py themes/ap80-unified/gen_install_batch.py
+          python3 -m py_compile tools/doom/patch_doom_launcher.py
+          bash -n tools/doom/build_ap80_doom.sh tools/doom/hiby_player.sh tools/doom/launch.sh tools/doom/run_doom.sh
 
       - name: Upload tool binaries
         uses: actions/upload-artifact@v4
